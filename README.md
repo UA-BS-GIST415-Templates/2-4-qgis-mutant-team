@@ -1,65 +1,140 @@
-# Lab: QGIS Mutant Team
-## Assignment
-## Worth: 40
+# Lab: QGIS Mutant Team — Independent Spatial Analysis
+## Worth: 40 Points
 
-## Deliverable
-`Pull request` to merge a new branch named `assignment` with `master`. Your branch should contain:
-1. `screenshot-manhole-density.png` `20 pts`
-2. `neighborhood-manhole-density.csv` `20 pts`
+## Overview
 
-### Overview
-Recent reports of mutant creatures emerging from Tucson's sewer pipes at night has prompted a local realtor to hire 
-you to conduct a Geospatial Analysis to identify the neighborhoods most at risk of encountering these mutant creatures 
-while walking around the neighborhood at night. While there have been no negative incidents associated with the creatures, 
-some residents have reported feeling uneasy at their presence. On the other hand, some officers from the Tucson Police 
-Department have anecdotally reported that crime has actually decreased in locations where they have been found. 
+Recent reports of mutant creatures emerging from Tucson's sewer manholes at night have prompted a local realtor to hire you to conduct a geospatial analysis identifying the neighborhoods most at risk of after-dark encounters. You will use City of Tucson open data to calculate the density of manhole covers within each neighborhood association and produce a graduated symbology map ranking neighborhoods by density.
 
 ![PBF Comic: Secret Mutant Hero Team](PBF198-Secret_Mutant_Hero_Team.jpg)
-You will use the City of Tucson's Open GIS Data to conduct this analysis. The City of Tucson makes their GIS Data publicly available for download but also available for consumption as web services. 
 
-### Objective
-Find the neighborhoods with the highest density of man hole covers.
+This is an **independent analysis lab** — you are not following a step-by-step tutorial. You will need to apply the skills from previous assignments to design and execute the full workflow yourself.
 
-### Source Data
-You will use two layers from the [City of Tucson's Open GIS Datasets](http://gisdata.tucsonaz.gov/) to conduct this analysis.
-The data are available in d2l, let me know if you are having trouble finding the data (no longer publicly available from COT):
-- [Man Holes](https://d2l.arizona.edu/d2l/le/content/1149802/viewContent/12390342/View)
-- [Neighborhood Associations](https://d2l.arizona.edu/d2l/le/content/1149802/viewContent/12390343/View)
+## Deliverables
 
-### Strategy
-The overall goal is to identify the density of manhole covers within each subdivision. 
+Submit a Pull Request merging a branch named `assignment` into `master`. Your branch must contain:
 
-`Density = Count / Area`
+| File | Points | Description |
+|------|--------|-------------|
+| `screenshot-manhole-density.png` | 20 pts | Graduated symbology map of manhole density by neighborhood |
+| `neighborhood-manhole-density.csv` | 20 pts | CSV containing the 5 highest-density neighborhoods |
 
-Complications: The Man Holes data is a line feature showing the outline of each of the manholes. While it might make sense
-to convert them directly to points, that will simply export the polygon boundaries as points and whwn you calculate density, you will get different (and wrong) results if some man holes were digitized were more precision than others (or if they are simply bigger). The metric you want with man hole covers is `Count`. 
+---
 
-I suggest:
-1. Derive centroids of the Manholes _Lines_ layer.
+## Source Data
 
-Another complication: The Source Data is in EPSG:4326, a lat/long coordinate reference system which uses units `degrees`, making measurement impractical at the city scale. You will need to reproject the source data into a coordinate reference system in which distance is preserved. I suggest UTM Zone 12, NAD83 HARN (aka `EPSG:102206`). 
+Download the following two datasets from **D2L** (Module 2 content page):
+- **Manhole Lines** (`manholes.zip`) — Line features tracing the outline of each manhole cover
+- **Neighborhood Associations** (`neighborhoods.zip`) — Polygon features representing Tucson neighborhood association boundaries
 
-1. Reproject both input layers to a UTM NAD83_HARN projection.
+> **Note:** This data was originally published by the City of Tucson Open GIS Data portal but was archived. It is provided directly via D2L for this assignment. Contact the instructor if you cannot locate the files.
 
-### Key QGIS Tutorial for reference
-While you would and should be tempted to perform a spatial join as in http://www.qgistutorials.com/en/docs/performing_spatial_joins.html, doing so raises a common side effect of using open source software and of using publicly available tutorials. 
-This tutorial was written for a previous version of QGIS. The work flow for QGIS 3 is slightly different. Follow the tutorial as it is written but when you get to step 8, which asks you to `Join attributes by location`, you can easily get 
-sucked into the vortex of using a look-alike tool that does not do what you want to summarize the intersection features of the join layer. That is, you want to `Sum` all the man hole covers within each `neighborhood association` but the default Menu Item in QGIS (`Vector` -> `Data Management Tools` -> `Join attributes by location`) does not give you the option to summarize the man hole covers. Instead, use the `Processing Toolbox` and search for `join`. Look for the option labeled `Join attributes by location (summary)`
-![Join Processing Toolbox Screenshot](join_processing.png)
+---
 
-The projection must be in a metric like UTM in order for density calculation to work. To calculate density (`Density = Count / Area`), open the Attribute Table and open the Field Calculator. Use the middle panel to search for Fields and Functions to help you find the right syntax. The final calculation will look like this:
+## Workflow
 
-![Screenshot of field calculator](field_calculator.png)
+Follow the steps below to complete the analysis. Each step describes the objective and the QGIS tool to use.
 
-### Issues performing Join
-If you are having issues in performing summary join attribute by location please take a look at the document [here](https://github.com/ua-gist415-spring-2022-201/2-4-qgis-mutant-team/blob/master/Join-Attribs-location.md) to guide you through the process 
+### Step 1 — Inspect the Data
 
+Load both layers into QGIS. Open the attribute tables to understand the fields available. Note the geometry type of the manhole data (it is a **line** feature, not a point — this matters for the next step).
 
-### Visualization
-Calculate the density of the manhole covers by neighborhood and use a `Graduated` symbology to classify the density field into 10 classes. Use any color scheme that you like. When you click `Apply` you should get a map like this:
-![Screenshot of density map](sample_screenshot.png)
+### Step 2 — Derive Manhole Centroids
 
-Save a screenshot of your QGIS workspace in a file named `screenshot-manhole-density.png`.
+The manhole data is digitized as line features (the outline of each manhole opening). You cannot use line features directly for a density-by-count calculation because some manholes may be digitized with more or fewer vertices depending on how they were mapped. Converting line outlines to a single centroid point per manhole gives you one point per manhole regardless of digitization detail.
 
-### Summary File
-The realtor is most interested in the five neighborhoods with the densest coverage of man hole covers. Open the attribute table, click on the column that you created for `density` and sort it descending. Select the top five rows by clicking on the header at the left of the row. The selected rows should turn yellow. Right click on the layer in the `Layers` panel and `Export` the layer, choosing the `CSV` format. Name the file `neighborhood-manhole-density.csv`.
+**Tool:** `Vector` → `Geometry Tools` → `Centroids`
+- Input layer: Manhole Lines
+- Output: a new point layer with one point per manhole
+
+### Step 3 — Reproject to a Metric CRS
+
+The source data is in **EPSG:4326** (geographic coordinates in decimal degrees). Distance and area calculations in degrees are meaningless at the city scale — one degree of latitude is about 111 km, and one degree of longitude varies by latitude. You must reproject to a coordinate system that uses meters.
+
+Use **UTM Zone 12N (NAD83)** — `EPSG:26912` — which is the appropriate projected CRS for Tucson, Arizona.
+
+**Tool:** `Vector` → `Data Management Tools` → `Reproject Layer`
+- Reproject **both** the centroid point layer and the neighborhood polygon layer to `EPSG:26912`
+
+> **Why not EPSG:102206?** EPSG:102206 is an ESRI-proprietary code that may not be available in all QGIS installations. Use the standard EPSG:26912 (UTM Zone 12N NAD83) instead — it covers the same area with identical results for this analysis.
+
+### Step 4 — Spatial Join (Count Manholes per Neighborhood)
+
+Join the manhole centroids to the neighborhood polygons to count how many manhole points fall within each neighborhood.
+
+**Tool:** Open the **Processing Toolbox** (`Ctrl+Alt+T`), search for `join`, and select **`Join attributes by location (summary)`** — NOT the standard "Join attributes by location" which does not offer summarization options.
+
+![Join attributes by location (summary) in Processing Toolbox](join_processing.png)
+
+Settings:
+- Input layer: Neighborhood Associations (reprojected)
+- Join layer: Manhole Centroids (reprojected)
+- Geometric predicate: `contains`
+- Fields to summarize: select a field from the manhole layer (any field works)
+- Summaries to calculate: check `count`
+
+The output will be a new neighborhood layer with a `count` field recording how many manhole centroids fall within each neighborhood polygon.
+
+### Step 5 — Calculate Density Using the Field Calculator
+
+Density = Count ÷ Area. Open the attribute table of your joined neighborhood layer, enable editing, and open the **Field Calculator** to add a new field:
+
+- Output field name: `density`
+- Output field type: `Decimal number (real)`
+- Expression: `"count" / $area`
+
+`$area` returns the polygon area in the layer's native CRS units. Since you reprojected to EPSG:26912 (meters), `$area` returns square meters and density will be in manholes per square meter. You may want to multiply by 1,000,000 to get manholes per square kilometer:
+
+```
+"count" / ($area / 1000000)
+```
+
+![Field Calculator screenshot](field_calculator.png)
+
+Save your edits when done.
+
+### Step 6 — Apply Graduated Symbology
+
+Open the Layer Properties for your neighborhood layer → **Symbology** tab:
+- Set the renderer to `Graduated`
+- Column: `density`
+- Classification method: `Equal Count (Quantile)` or `Natural Breaks (Jenks)`
+- Classes: `10`
+- Color ramp: choose any ramp you like (e.g., YlOrRd for a heat-map feel)
+
+Click `Apply` to see the density map. Your result should look similar to the example:
+
+![Sample density map](sample_screenshot.png)
+
+Take a screenshot of your full QGIS workspace showing the map and save it as `screenshot-manhole-density.png`.
+
+### Step 7 — Export the Top 5 Neighborhoods
+
+In the attribute table, click the `density` column header to sort descending. Select the **top 5 rows** (highest density neighborhoods) by clicking each row header while holding `Ctrl`.
+
+Right-click the neighborhood layer in the Layers panel → `Export` → `Save Selected Features As`:
+- Format: `CSV`
+- File name: `neighborhood-manhole-density.csv`
+
+---
+
+## Common Issues
+
+**"Join attributes by location (summary)" produces no count field:**
+Make sure you checked `count` in the Summaries list. If you used the wrong join type (standard, not summary), re-run the tool.
+
+**Density values seem unreasonably large or small:**
+Check that both input layers are reprojected to EPSG:26912. If either is still in EPSG:4326, `$area` will return values in square degrees, which will make densities nonsensical.
+
+**Processing Toolbox tool looks different than expected:**
+QGIS updates tool interfaces between versions. If a parameter name looks slightly different, hover over it for the tooltip description — the logic is the same.
+
+For additional guidance on the spatial join step, refer to the course Piazza page or contact the instructor.
+
+---
+
+## Submission
+
+1. Add `screenshot-manhole-density.png` and `neighborhood-manhole-density.csv` to the `assignment` branch
+2. Commit with a descriptive message
+3. Push to GitHub and open a Pull Request from `assignment` → `master`
+4. Do not merge — leave the PR open for instructor review
